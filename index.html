@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spot the Difference — Seaside, Forest & Space</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --ink:#1d2440; --muted:#6b7290; --accent:#ff6b6b; --accent2:#4ecdc4;
+    --gold:#ffc93c; --card:#ffffff; --radius:20px;
+  }
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    background:linear-gradient(160deg,#1a1b4b 0%,#2d2a6e 38%,#155e75 75%,#0e7490 100%);
+    min-height:100vh;color:var(--ink);padding:18px 14px 40px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header{text-align:center;color:#fff;margin:6px 0 16px}
+  header h1{font-size:clamp(26px,4.5vw,42px);letter-spacing:.5px;text-shadow:0 3px 14px rgba(0,0,0,.35)}
+  header h1 .hl{color:var(--gold)}
+  header p{opacity:.85;margin-top:6px;font-size:clamp(13px,2vw,16px)}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:0 18px 45px rgba(0,0,0,.35);padding:16px}
+  .levels{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+  .lvl-btn{
+    border:2px solid #e3e6f5;background:#f6f7fd;color:var(--ink);cursor:pointer;
+    padding:9px 16px;border-radius:999px;font-size:15px;font-weight:600;transition:all .2s;
+  }
+  .lvl-btn:hover{transform:translateY(-1px);border-color:var(--accent2)}
+  .lvl-btn.active{background:linear-gradient(90deg,var(--accent),#ff9a5a);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(255,107,107,.45)}
+  .lvl-btn .done{color:#2ecc71}
+  .lvl-btn.active .done{color:#d8ffe9}
+  .hud{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin-bottom:12px}
+  .stat{background:#f6f7fd;border:1px solid #e3e6f5;border-radius:14px;padding:8px 16px;text-align:center;min-width:104px}
+  .stat .v{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+  .stat .k{font-size:11px;letter-spacing:1.4px;color:var(--muted);text-transform:uppercase}
+  .stat.warn .v{color:var(--accent)}
+  .progress{height:12px;background:#e9ebf7;border-radius:999px;overflow:hidden;margin:4px 2px 14px}
+  .progress>div{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--accent2),#2ecc71);transition:width .45s cubic-bezier(.22,1,.36,1)}
+  .boards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:860px){.boards{grid-template-columns:1fr}}
+  .board{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(20,24,60,.22);cursor:crosshair;background:#dfe9f5}
+  .board svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .board .tag{
+    position:absolute;top:10px;left:10px;background:rgba(20,24,60,.72);color:#fff;
+    font-size:12px;font-weight:700;letter-spacing:1.2px;padding:5px 12px;border-radius:999px;pointer-events:none;
+  }
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+  .board.shake{animation:shake .38s ease}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+  .btn{
+    border:none;cursor:pointer;font-size:15px;font-weight:700;padding:11px 22px;border-radius:999px;
+    transition:all .2s;color:#fff;background:linear-gradient(90deg,#667eea,#764ba2);box-shadow:0 6px 16px rgba(102,126,234,.4);
+  }
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.07)}
+  .btn:active{transform:translateY(0)}
+  .btn.hint{background:linear-gradient(90deg,#f6a609,#ffc93c);color:#5a3d00;box-shadow:0 6px 16px rgba(246,166,9,.4)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:rgba(20,24,60,.92);color:#fff;
+    padding:11px 22px;border-radius:999px;font-weight:600;font-size:15px;transition:transform .35s cubic-bezier(.22,1,.36,1);
+    pointer-events:none;z-index:50;box-shadow:0 10px 26px rgba(0,0,0,.35);max-width:92vw;text-align:center;
+  }
+  .toast.show{transform:translate(-50%,0)}
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(12,14,40,.62);display:none;align-items:center;justify-content:center;
+    z-index:60;padding:16px;backdrop-filter:blur(3px);
+  }
+  .modal-bg.show{display:flex}
+  .modal{
+    background:#fff;border-radius:24px;padding:30px 34px;text-align:center;max-width:420px;width:100%;
+    box-shadow:0 24px 60px rgba(0,0,0,.45);animation:pop .35s cubic-bezier(.22,1.4,.36,1);
+  }
+  @keyframes pop{from{transform:scale(.82);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal .stars{font-size:40px;letter-spacing:6px;margin:6px 0}
+  .modal h2{font-size:27px;margin-bottom:4px}
+  .modal .grade{font-size:52px;font-weight:900;background:linear-gradient(90deg,#ff6b6b,#f6a609);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.1}
+  .modal .rows{margin:14px 0 20px;color:var(--muted);font-size:15px;line-height:1.9}
+  .modal .rows b{color:var(--ink)}
+  .modal .btn{margin:4px}
+  /* SVG markers */
+  .found-ring{fill:rgba(46,204,113,.14);stroke:#2ecc71;stroke-width:5;stroke-dasharray:10 7;animation:spin 7s linear infinite;transform-origin:center;transform-box:fill-box}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .found-dot{fill:#2ecc71;stroke:#fff;stroke-width:3}
+  .hint-ring{fill:none;stroke:#f6a609;stroke-width:6;animation:hintPulse .55s ease-in-out infinite alternate}
+  @keyframes hintPulse{from{opacity:.25;r:26}to{opacity:1;r:52}}
+  .miss-x{stroke:#ff4757;stroke-width:7;stroke-linecap:round;animation:missFade .8s ease forwards}
+  @keyframes missFade{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
+  footer{text-align:center;color:rgba(255,255,255,.75);font-size:13px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🔍 Spot the <span class="hl">Difference</span></h1>
+    <p>Two pictures, <b>7 differences</b> hidden in each level. Click a difference on either picture — wrong clicks cost <b>+5 seconds</b>!</p>
+  </header>
+
+  <div class="card">
+    <div class="levels" id="levels"></div>
+
+    <div class="hud">
+      <div class="stat"><div class="v" id="hud-found">0 / 7</div><div class="k">Found</div></div>
+      <div class="stat"><div class="v" id="hud-time">0:00</div><div class="k">Time</div></div>
+      <div class="stat" id="stat-errors"><div class="v" id="hud-errors">0</div><div class="k">Mistakes</div></div>
+      <div class="stat"><div class="v" id="hud-hints">3</div><div class="k">Hints left</div></div>
+    </div>
+    <div class="progress"><div id="progress-bar"></div></div>
+
+    <div class="boards">
+      <div class="board" id="board-left"><span class="tag">ORIGINAL</span><div id="svg-left"></div></div>
+      <div class="board" id="board-right"><span class="tag">SPOT IT!</span><div id="svg-right"></div></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn hint" id="btn-hint">💡 Hint</button>
+      <button class="btn" id="btn-restart">↻ Restart level</button>
+    </div>
+  </div>
+  <footer>3 hand-drawn levels · 100% offline · no images, pure SVG art</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="stars" id="modal-stars">⭐⭐⭐</div>
+    <h2 id="modal-title">Level complete!</h2>
+    <div class="grade" id="modal-grade">S</div>
+    <div class="rows" id="modal-rows"></div>
+    <button class="btn" id="btn-again">↻ Play again</button>
+    <button class="btn hint" id="btn-next">Next level →</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Spot the Difference — 3 procedural SVG levels, 7 diffs each.
+   Left picture = original. Right picture = same scene with the
+   7 mutations applied. Clicking either picture is judged in
+   viewBox coordinates (800 x 600) with per-difference radius.
+   ============================================================ */
+
+/* ---------- tiny SVG builders ---------- */
+const R  = (x,y,w,h,f,rx=0,o=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" opacity="${o}"/>`;
+const C  = (x,y,r,f,o=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"/>`;
+const EL = (x,y,rx,ry,f,o=1)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" opacity="${o}"/>`;
+const P  = (pts,f,o=1)=>`<polygon points="${pts}" fill="${f}" opacity="${o}"/>`;
+const PA = (d,f,o=1)=>`<path d="${d}" fill="${f}" opacity="${o}"/>`;
+const L  = (x1,y1,x2,y2,s,w=3,o=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/>`;
+const TX = (x,y,t,size,f,anchor="middle",weight="700")=>`<text x="${x}" y="${y}" font-size="${size}" fill="${f}" text-anchor="${anchor}" font-weight="${weight}" font-family="Segoe UI,Arial,sans-serif">${t}</text>`;
+
+function cloud(x,y,s,f="#ffffff",o=.95){
+  return `<g opacity="${o}">${EL(x,y,52*s,26*s,f)}${EL(x-38*s,y+8*s,36*s,20*s,f)}${EL(x+40*s,y+8*s,38*s,21*s,f)}${EL(x+2*s,y-16*s,34*s,22*s,f)}</g>`;
+}
+function bird(x,y,s=1,f="#33506e"){
+  return PA(`M ${x-16*s} ${y} Q ${x-6*s} ${y-11*s} ${x} ${y} Q ${x+6*s} ${y-11*s} ${x+16*s} ${y}`, "none")
+    .replace('fill="none"', `fill="none" stroke="${f}" stroke-width="${3.2*s}" stroke-linecap="round"`);
+}
+function pine(x,y,s,trunk="#7a4a2b",leaf="#1e7a4f",leaf2="#27a05f"){
+  let g = R(x-5*s,y-26*s,10*s,30*s,trunk,3*s);
+  g += P(`${x-34*s},${y-18*s} ${x+34*s},${y-18*s} ${x},${y-78*s}`,leaf);
+  g += P(`${x-27*s},${y-52*s} ${x+27*s},${y-52*s} ${x},${y-104*s}`,leaf2);
+  g += P(`${x-19*s},${y-84*s} ${x+19*s},${y-84*s} ${x},${y-128*s}`,leaf);
+  return g;
+}
+function starField(n,seed,w=800,h=420){
+  let g="",s=seed;
+  const rnd=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};
+  for(let i=0;i<n;i++){
+    const x=(rnd()*w).toFixed(0), y=(rnd()*h).toFixed(0), r=(rnd()*1.9+.7).toFixed(1);
+    g+=C(x,y,r,"#ffffff",(.45+rnd()*.55).toFixed(2));
+  }
+  return g;
+}
+
+/* ============================================================
+   LEVEL 1 — Seaside Town (easy)
+   ============================================================ */
+function sceneSeaside(u,d){
+  const has=id=>d.has(id);
+  let g = `<defs>
+    <linearGradient id="sky${u}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ec8f7"/><stop offset=".65" stop-color="#c9ecff"/><stop offset="1" stop-color="#fff3d6"/>
+    </linearGradient>
+    <linearGradient id="sea${u}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2aa7c9"/><stop offset="1" stop-color="#14708f"/>
+    </linearGradient>
+    <linearGradient id="sand${u}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe3a3"/><stop offset="1" stop-color="#f7c873"/>
+    </linearGradient>
+  </defs>`;
+  g += R(0,0,800,600,`url(#sky${u})`);
+
+  /* sun — DIFF 1: colour + ray length */
+  const sunC = has("sun") ? "#ff7b9c" : "#ffd93c";
+  const rayL = has("sun") ? 58 : 78;
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    g += L(688+Math.cos(a)*50, 92+Math.sin(a)*50, 688+Math.cos(a)*rayL, 92+Math.sin(a)*rayL, sunC, 7, .9);
+  }
+  g += C(688,92,44,sunC) + C(688,92,44,"none") ;
+  g += C(674,84,5,"#8a5a00") + C(702,84,5,"#8a5a00")
+     + PA(`M 672 104 Q 688 118 704 104`,"none").replace('fill="none"','fill="none" stroke="#8a5a00" stroke-width="4" stroke-linecap="round"')
+     + EL(660,98,8,5,"#ffb3ab",.8) + EL(716,98,8,5,"#ffb3ab",.8);
+
+  /* clouds */
+  g += cloud(140,78,1) + cloud(420,58,.8) + cloud(585,150,.65,"#ffffff",.85);
+
+  /* birds — DIFF 6: one bird vanishes */
+  g += bird(215,128,1) + bird(262,104,.8) + bird(310,132,.9);
+  if(!has("bird")) g += bird(355,100,.7);
+  g += bird(120,168,.65);
+
+  /* distant hills + town houses */
+  g += PA("M0 300 Q140 232 300 286 T800 272 V360 H0 Z","#8fd0a8");
+  const houses=[
+    {x:196,c:"#fff1d6",roof:"#e4572e"},{x:292,c:"#ffe0e6",roof:"#c94f6d"},
+    {x:388,c:"#e3f2ff",roof:null},{x:484,c:"#fff7cc",roof:"#e8912d"},{x:580,c:"#e9ffe3",roof:"#4f9d69"}
+  ];
+  houses.forEach((h,i)=>{
+    const roof = h.roof || (has("roof") ? "#3d7bd9" : "#e4572e"); /* DIFF 4: middle roof */
+    g += R(h.x,238,84,86,h.c,4)
+       + P(`${h.x-8},242 ${h.x+92},242 ${h.x+42},196`,roof)
+       + R(h.x+58,206,14,30,"#b08968",2)
+       + R(h.x+32,282,22,42,"#8a5a3b",9)
+       + C(h.x+49,304,3,"#ffd93c")
+       + R(h.x+10,256,18,18,"#bfe6ff",3) + R(h.x+56,256,18,18, i===1?"#ffe9a3":"#bfe6ff",3)
+       + L(h.x+19,256,h.x+19,274,"#ffffff",2.5) + L(h.x+65,256,h.x+65,274,"#ffffff",2.5)
+       + R(h.x+6,322,72,6,"#000000",3,.08);
+  });
+  /* bunting flags between houses */
+  g += PA("M196 226 Q400 262 664 222","none").replace('fill="none"','fill="none" stroke="#5b6b8c" stroke-width="2.5"');
+  const flagCols=["#ff6b6b","#ffc93c","#4ecdc4","#667eea","#ff9ff3"];
+  for(let i=0;i<11;i++){
+    const x=216+i*42, y=232+Math.sin(i/10*Math.PI)*16;
+    g += P(`${x},${y} ${x+20},${y+2} ${x+10},${y+20}`,flagCols[i%5]);
+  }
+
+  /* sea */
+  g += R(0,352,800,128,`url(#sea${u})`);
+  for(let i=0;i<9;i++){
+    const x=30+i*92, y=378+(i%3)*30;
+    g += PA(`M${x} ${y} q14 -9 28 0 q14 9 28 0`,"none")
+      .replace('fill="none"','fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity=".55"');
+  }
+  /* lighthouse on rocks — DIFF 2: stripe colour */
+  const stripe = has("lighthouse") ? "#12a5a0" : "#e63946";
+  g += EL(118,368,86,26,"#8d99ae") + EL(80,356,44,20,"#a8b4c4") + EL(158,358,40,18,"#7c8aa0");
+  g += P("88,352 148,352 138,238 98,238","#ffffff")
+     + P("93,318 143,318 140,288 96,288",stripe)
+     + P("99,262 137,262 135,238 101,238",stripe)
+     + R(94,224,48,16,"#33415c",4) + C(118,208,15,"#ffe9a3") + C(118,208,15,"none")
+     + P("96,196 140,196 118,172","#33415c")
+     + R(110,322,16,30,"#33415c",7)
+     + PA("M133 200 L232 168 L232 238 Z","#fff7ae",.4);
+
+  /* sailboats — DIFF 3: big sail pattern */
+  function boat(x,y,s,sailMain,sailSmall){
+    return `<g>${L(x,y-88*s,x,y+6*s,"#7a4a2b",4*s)}
+      ${P(`${x+5*s},${y-84*s} ${x+5*s},${y-8*s} ${x+52*s},${y-8*s}`,sailMain)}
+      ${P(`${x-5*s},${y-74*s} ${x-5*s},${y-8*s} ${x-40*s},${y-8*s}`,sailSmall)}
+      ${P(`${x-52*s},${y} ${x+58*s},${y} ${x+40*s},${y+24*s} ${x-34*s},${y+24*s}`,"#c94f6d")}
+      ${EL(x,y+34*s,52*s,7*s,"#ffffff",.35)}</g>`;
+  }
+  g += boat(432,402,1.05, has("sail")?"#8e6ee8":"#ffffff", has("sail")?"#c9b8ff":"#ffd9e2");
+  if(has("sail")) g += C(452,352,9,"#ffffff",.9) + C(440,378,7,"#ffffff",.9);
+  g += boat(648,386,.62,"#fff3d6","#bfe6ff");
+  /* swimmer buoy + fish */
+  g += C(262,438,13,"#ff6b6b") + R(249,433,26,9,"#ffffff")
+     + PA("M706 448 q16 -13 34 0 q-16 13 -34 0 Z","#ffb703") + P("706,448 692,436 692,460","#fb8500") + C(730,445,3,"#333");
+
+  /* beach */
+  g += PA("M0 478 Q260 452 520 474 T800 466 V600 H0 Z",`url(#sand${u})`);
+  /* palm trees */
+  function palm(x,y,s,flip=1){
+    let t = PA(`M${x} ${y} Q ${x+14*s*flip} ${y-70*s} ${x+30*s*flip} ${y-118*s}`,"none")
+      .replace('fill="none"',`fill="none" stroke="#9c6644" stroke-width="${11*s}" stroke-linecap="round"`);
+    const tx=x+30*s*flip, ty=y-118*s;
+    for(let i=0;i<6;i++){
+      const a=(-160+i*32)*Math.PI/180;
+      t += PA(`M${tx} ${ty} Q ${tx+Math.cos(a)*52*s} ${ty+Math.sin(a)*40*s-14*s} ${tx+Math.cos(a)*78*s} ${ty+Math.sin(a)*58*s+16*s}`,"none")
+        .replace('fill="none"',`fill="none" stroke="#2a9d5c" stroke-width="${7*s}" stroke-linecap="round"`);
+    }
+    t += C(tx-8*s,ty+8*s,8*s,"#7a4a2b") + C(tx+9*s,ty+9*s,8*s,"#8a5a3b");
+    return t;
+  }
+  g += palm(52,560,1,1) + palm(756,548,.9,-1);
+
+  /* umbrella — DIFF 7: stripes become dots / colour swap */
+  const umbA = has("umbrella") ? "#4ecdc4" : "#ff6b6b";
+  g += L(516,556,528,478,"#8a5a3b",5)
+     + PA("M448 486 Q528 414 608 486 Q568 464 528 486 Q488 464 448 486 Z",umbA)
+     + PA("M488 466 Q528 424 568 466 Q548 452 528 466 Q508 452 488 466 Z","#ffffff",.92);
+  if(has("umbrella")) g += C(492,462,7,"#ffffff") + C(528,446,7,"#ffffff") + C(564,462,7,"#ffffff");
+  /* towel, bucket, starfish, shells */
+  g += `<g transform="rotate(-8 330 540)">${R(282,522,96,38,"#4ecdc4",8)}${R(282,534,96,8,"#ffffff")}${R(282,548,96,8,"#ffffff")}</g>`
+     + P("398,528 434,528 428,562 404,562","#667eea") + PA("M398 528 Q416 506 434 528","none").replace('fill="none"','fill="none" stroke="#667eea" stroke-width="4"')
+     + PA("M150 548 l7 14 15 2 -11 10 3 15 -14 -8 -13 8 3 -15 -11 -10 15 -2 Z","#ff9a5a")
+     + EL(222,576,13,9,"#ffb3c6") + EL(700,578,12,8,"#ffd6a5") + EL(646,556,10,7,"#ffc8dd");
+  /* beach ball — DIFF 5: vanishes */
+  if(!has("ball")){
+    g += C(612,528,27,"#ffffff") + PA("M612 501 A27 27 0 0 1 636 542 L612 528 Z","#ff6b6b")
+       + PA("M612 501 A27 27 0 0 0 588 542 L612 528 Z","#4ecdc4")
+       + PA("M588 542 A27 27 0 0 0 636 542 L612 528 Z","#ffc93c") + C(612,528,6,"#ffffff");
+  }
+  /* crab */
+  g += EL(452,572,20,13,"#e63946") + C(444,556,5,"#e63946") + C(460,556,5,"#e63946")
+     + C(444,555,2.2,"#fff") + C(460,555,2.2,"#fff")
+     + C(424,560,10,"#e63946") + C(480,560,10,"#e63946")
+     + L(436,582,424,592,"#c92a3a",4) + L(468,582,480,592,"#c92a3a",4);
+  return g;
+}
+
+/* ============================================================
+   LEVEL 2 — Forest Camp (medium)
+   ============================================================ */
+function sceneForest(u,d){
+  const has=id=>d.has(id);
+  let g = `<defs>
+    <linearGradient id="dusk${u}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3a67"/><stop offset=".55" stop-color="#7a5c9e"/><stop offset="1" stop-color="#f2a65a"/>
+    </linearGradient>
+    <linearGradient id="grass${u}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d9970"/><stop offset="1" stop-color="#1e6b4a"/>
+    </linearGradient>
+  </defs>`;
+  g += R(0,0,800,600,`url(#dusk${u})`) + starField(46,777,800,250);
+
+  /* moon + shooting star */
+  g += C(688,88,36,"#fdf6d8") + C(672,76,30,"#3a4470",.92)
+     + L(120,70,196,112,"#ffffff",3,.85) + C(118,69,4,"#ffffff");
+  /* mountains */
+  g += P("-20,330 150,168 320,330","#4a5a8a") + P("118,206 150,168 184,208 164,196 148,210 134,194","#eef4ff")
+     + P("230,330 420,140 610,330","#3d4c7d") + P("382,182 420,140 460,184 436,170 418,188 400,168","#eef4ff")
+     + P("520,330 680,196 820,330","#4a5a8a") + P("652,228 680,196 710,230 692,218 678,232 664,216","#eef4ff");
+  /* back pine row */
+  [[40,352,.95],[110,344,.8],[180,356,1.05],[262,346,.85],[560,350,.9],[636,342,1.05],[712,354,.85],[772,346,.95]]
+    .forEach(([x,y,s])=>{ g+=pine(x,y,s,"#5d3a22","#14532d","#1b6b3c"); });
+  /* ground + river */
+  g += PA("M0 340 Q400 306 800 344 V600 H0 Z",`url(#grass${u})`);
+  g += PA("M0 560 Q180 520 330 556 T800 540 V600 H0 Z","#2e7fb8",.9);
+  for(let i=0;i<6;i++) g += PA(`M${40+i*130} ${566+(i%2)*14} q16 -8 32 0`,"none")
+    .replace('fill="none"','fill="none" stroke="#bfe6ff" stroke-width="3.5" stroke-linecap="round" opacity=".7"');
+  /* flowers + grass tufts */
+  const fcols=["#ff9ff3","#ffc93c","#ffffff","#ff6b6b"];
+  [[70,470],[150,500],[640,486],[720,452],[560,520],[96,428],[700,516]].forEach(([x,y],i)=>{
+    g += L(x,y,x,y-14,"#2a9d5c",3);
+    for(let k=0;k<5;k++){const a=k/5*Math.PI*2; g+=C(x+Math.cos(a)*7,y-18+Math.sin(a)*7,5,fcols[i%4]);}
+    g += C(x,y-18,4,"#fff3b0");
+  });
+  [[210,452],[600,440],[330,516],[760,492],[40,516]].forEach(([x,y])=>{
+    g += PA(`M${x} ${y} q-4 -18 -12 -24 M${x} ${y} q0 -20 2 -28 M${x} ${y} q5 -17 13 -23`,"none")
+      .replace('fill="none"','fill="none" stroke="#35b36e" stroke-width="3.5" stroke-linecap="round"');
+  });
+
+  /* big side trees */
+  g += pine(66,470,1.55) + pine(742,462,1.45);
+  /* owl on branch — DIFF 3: vanishes */
+  g += PA("M742 300 Q690 282 648 292","none").replace('fill="none"','fill="none" stroke="#7a4a2b" stroke-width="9" stroke-linecap="round"');
+  if(!has("owl")){
+    g += EL(652,262,24,30,"#9c6644") + EL(652,272,15,19,"#e8cfa8")
+       + C(643,252,8,"#ffffff") + C(661,252,8,"#ffffff") + C(643,252,3.6,"#222") + C(661,252,3.6,"#222")
+       + P("646,262 658,262 652,270","#f6a609")
+       + P("632,240 640,222 646,240","#7a4a2b") + P("658,240 666,222 672,240","#7a4a2b")
+       + L(642,292,642,300,"#f6a609",4) + L(662,292,662,300,"#f6a609",4);
+  }
+  /* deer silhouette */
+  g += EL(128,398,34,20,"#5d4037") + PA("M152 390 Q168 362 178 350 L190 358 Q176 376 166 398 Z","#5d4037")
+     + EL(186,352,13,9,"#5d4037") + L(182,344,172,322,"#8d6e63",4) + L(190,344,196,320,"#8d6e63",4)
+     + L(176,330,164,324,"#8d6e63",3.5) + L(193,330,204,322,"#8d6e63",3.5)
+     + L(104,414,100,448,"#5d4037",6) + L(118,416,118,448,"#5d4037",6)
+     + L(142,416,146,448,"#5d4037",6) + L(154,412,160,446,"#5d4037",6)
+     + C(96,392,7,"#ffffff");
+
+  /* tent — DIFF 1: colour */
+  const tentC = has("tent") ? "#12a5a0" : "#ff8c42";
+  const tentD = has("tent") ? "#0b7370" : "#e06a1b";
+  g += P("196,472 316,340 436,472",tentC)
+     + P("316,340 436,472 368,472",tentD)
+     + P("272,472 316,396 360,472","#4a2c14")
+     + P("316,396 360,472 330,472","#6b4423")
+     + L(316,340,316,472,"#8a5a3b",4)
+     + P("316,340 316,312 348,322 316,334","#ff6b6b")
+     + L(196,472,168,496,"#d9d9d9",3) + L(436,472,464,496,"#d9d9d9",3)
+     + C(168,498,4,"#999") + C(464,498,4,"#999")
+     + EL(316,482,130,12,"#000000",.14);
+
+  /* backpack — DIFF 6: colour */
+  const packC = has("backpack") ? "#8e6ee8" : "#e63946";
+  g += R(398,452,44,58,packC,14) + R(408,474,24,26,"#ffffff",8,.85)
+     + PA("M406 452 Q420 430 434 452","none").replace('fill="none"','fill="none" stroke="#33415c" stroke-width="5"')
+     + R(398,464,44,7,"#33415c");
+
+  /* signpost — DIFF 7: arrow flips */
+  g += R(112,420,9,74,"#8a5a3b",3);
+  if(has("sign")){
+    g += P("62,424 118,424 118,444 62,444 48,434","#b08968") + TX(88,439,"CAMP",12,"#4a2c14");
+  }else{
+    g += P("116,424 172,424 186,434 172,444 116,444","#b08968") + TX(144,439,"CAMP",12,"#4a2c14");
+  }
+  g += P("116,450 160,450 172,459 160,468 116,468","#9c7a54") + TX(140,464,"LAKE",11,"#4a2c14");
+
+  /* campfire — DIFF 2: flame shrinks & turns blue-ish small */
+  g += EL(528,508,86,16,"#000000",.16);
+  [[462,500],[486,514],[528,520],[570,514],[594,500],[528,496]].forEach(([x,y])=>{ g+=EL(x,y,17,12,"#8d99ae"); });
+  g += `<g transform="rotate(24 528 500)">${R(478,492,100,15,"#7a4a2b",7)}</g>`
+     + `<g transform="rotate(-22 528 500)">${R(478,492,100,15,"#8a5a3b",7)}</g>`
+     + C(492,496,7,"#d9b38c") + C(564,496,7,"#d9b38c");
+  if(has("fire")){
+    g += PA("M528 428 Q552 470 540 496 Q528 508 516 496 Q504 470 528 428 Z","#4dabf7")
+       + PA("M528 456 Q542 480 534 496 Q528 502 522 496 Q514 480 528 456 Z","#bfe6ff");
+  }else{
+    g += PA("M528 396 Q566 452 548 494 Q528 512 508 494 Q490 452 528 396 Z","#ff7b33")
+       + PA("M528 430 Q550 466 540 494 Q528 504 516 494 Q506 466 528 430 Z","#ffb703")
+       + PA("M528 458 Q540 480 534 494 Q528 500 522 494 Q516 480 528 458 Z","#fff3b0");
+  }
+  g += C(500,420,3.4,"#ffd93c",.9) + C(556,404,3,"#ffd93c",.8) + C(540,376,2.6,"#ffb703",.8);
+  /* log seats + marshmallow sticks */
+  g += R(424,516,86,20,"#8a5a3b",10) + EL(424,526,9,10,"#d9b38c") + R(556,516,86,20,"#8a5a3b",10) + EL(642,526,9,10,"#d9b38c")
+     + L(486,512,516,472,"#b08968",3.5) + R(510,458,13,15,"#ffffff",5)
+     + L(586,512,552,474,"#b08968",3.5) + R(544,460,13,15,"#ffe0e6",5);
+  /* guitar leaning on log */
+  g += `<g transform="rotate(18 668 492)">${EL(668,500,24,28,"#c97b3f")}${EL(668,478,17,18,"#d98e4a")}${C(668,486,9,"#4a2c14")}${R(662,420,11,52,"#8a5a3b",3)}${R(659,408,17,18,"#6b4423",4)}</g>`;
+
+  /* lantern on rope — DIFF 5: lit vs dark */
+  g += PA("M436 356 Q540 318 648 348","none").replace('fill="none"','fill="none" stroke="#e8e8e8" stroke-width="2.5" opacity=".7"');
+  [478,540,602].forEach((x,i)=>{
+    const y=342+Math.abs(i-1)*-6+ (i===1?8:0);
+    const lit = !(has("lantern") && i===1);
+    if(lit) g += C(x,y+22,26,"#ffe9a3",.32);
+    g += L(x,y,x,y+10,"#33415c",3) + R(x-11,y+10,22,26, lit?"#ffd93c":"#5b6b8c",7)
+       + R(x-13,y+6,26,7,"#33415c",3) + R(x-13,y+34,26,6,"#33415c",3);
+  });
+  /* mushrooms — DIFF 4: cap colour + spots */
+  function mushroom(x,y,s,cap,spots){
+    let m = R(x-7*s,y-22*s,14*s,24*s,"#fff3e0",6*s)
+          + PA(`M${x-30*s} ${y-18*s} Q${x} ${y-58*s} ${x+30*s} ${y-18*s} Q${x} ${y-8*s} ${x-30*s} ${y-18*s} Z`,cap);
+    if(spots) m += C(x-13*s,y-32*s,5*s,"#ffffff") + C(x+10*s,y-40*s,4.4*s,"#ffffff") + C(x+16*s,y-24*s,3.6*s,"#ffffff");
+    return m;
+  }
+  g += mushroom(196,540,1, has("mushroom")?"#4dabf7":"#e63946", !has("mushroom"))
+     + mushroom(238,552,.62,"#ff9a5a",true) + mushroom(160,556,.5,"#e63946",true);
+  /* fireflies + bushes + rocks */
+  [[300,300],[452,282],[612,300],[238,352],[680,398]].forEach(([x,y])=>{
+    g += C(x,y,9,"#fff7ae",.3) + C(x,y,3.2,"#fff7ae");
+  });
+  g += EL(92,486,44,24,"#1b6b3c") + EL(716,500,48,26,"#1b6b3c") + EL(660,470,34,20,"#27a05f")
+     + EL(352,556,26,14,"#8d99ae") + EL(726,552,30,16,"#7c8aa0");
+  return g;
+}
+
+/* ============================================================
+   LEVEL 3 — Space Station (hard)
+   ============================================================ */
+function sceneSpace(u,d){
+  const has=id=>d.has(id);
+  let g = `<defs>
+    <linearGradient id="void${u}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070b2e"/><stop offset=".6" stop-color="#141b4d"/><stop offset="1" stop-color="#1d2a6e"/>
+    </linearGradient>
+    <radialGradient id="earth${u}" cx=".38" cy=".3" r=".95">
+      <stop offset="0" stop-color="#7ec8f7"/><stop offset=".55" stop-color="#2a7fd4"/><stop offset="1" stop-color="#144a8a"/>
+    </radialGradient>
+    <radialGradient id="planet${u}" cx=".35" cy=".3" r=".95">
+      <stop offset="0" stop-color="#ffd6f2"/><stop offset=".55" stop-color="#c77dbb"/><stop offset="1" stop-color="#7b4a94"/>
+    </radialGradient>
+  </defs>`;
+  g += R(0,0,800,600,`url(#void${u})`) + starField(130,4242,800,600);
+  /* nebula wisps */
+  g += EL(150,470,170,60,"#5a4a9e",.28) + EL(660,90,190,64,"#2a6e8e",.3) + EL(420,180,150,48,"#8e4a7a",.2);
+
+  /* comet — tail colour is a decoy, stays same */
+  g += L(96,84,196,128,"#bfe6ff",5,.65) + L(104,66,204,110,"#ffffff",3,.5) + C(212,114,11,"#e8f7ff") + C(212,114,20,"#bfe6ff",.3);
+  /* ringed planet — DIFF 1: ring vanishes */
+  if(!has("ring")) g += EL(652,128,96,26,"none").replace('fill="none"','fill="none" stroke="#f2c6e8" stroke-width="11" opacity=".85" transform="rotate(-14 652 128)"');
+  g += C(652,128,52,`url(#planet${u})`)
+     + PA("M606 112 Q652 96 698 112 Q652 126 606 112 Z","#ffffff",.28)
+     + PA("M610 146 Q652 132 694 146 Q652 158 610 146 Z","#5a3570",.35)
+     + C(632,108,9,"#ffffff",.35);
+  if(!has("ring")) g += PA("M560 148 Q652 186 744 106 L752 118 Q652 202 552 160 Z","#f2c6e8",.9);
+  /* small moon + craters */
+  g += C(96,300,30,"#dfe3ee") + C(84,290,7,"#b9c0d4") + C(106,312,5.5,"#b9c0d4") + C(100,284,4,"#c9d0e2");
+
+  /* asteroids — DIFF 6: one vanishes */
+  function asteroid(x,y,s){
+    return P(`${x-26*s},${y-8*s} ${x-12*s},${y-24*s} ${x+14*s},${y-20*s} ${x+28*s},${y+2*s} ${x+12*s},${y+22*s} ${x-16*s},${y+18*s}`,"#8d7d6b")
+         + C(x-6*s,y-4*s,6*s,"#6e5f4f") + C(x+12*s,y+8*s,4.6*s,"#6e5f4f");
+  }
+  if(!has("asteroid")) g += asteroid(322,118,1);
+  g += asteroid(716,268,.72) + asteroid(120,452,.6);
+
+  /* rocket — DIFF 2: window colour */
+  g += `<g transform="rotate(24 196 330)">
+    ${PA("M196 210 Q238 268 232 348 L160 348 Q154 268 196 210 Z","#f4f6fb")}
+    ${PA("M196 210 Q220 244 228 286 L164 286 Q172 244 196 210 Z","#e63946")}
+    ${C(196,306,21,"#33415c")}${C(196,306,16, has("window")?"#ffd93c":"#7ec8f7")}
+    ${C(188,298,5,"#ffffff",.85)}
+    ${PA("M162 330 Q128 372 132 402 L166 380 Z","#e63946")}
+    ${PA("M230 330 Q264 372 260 402 L226 380 Z","#e63946")}
+    ${R(176,348,40,20,"#8d99ae",5)}
+    ${PA("M182 368 Q196 428 210 368 Q196 382 182 368 Z","#ffb703")}
+    ${PA("M188 368 Q196 404 204 368 Q196 378 188 368 Z","#fff3b0")}
+  </g>`;
+  g += C(150,442,7,"#ffffff",.5) + C(128,468,10,"#ffffff",.35) + C(178,470,6,"#ffffff",.4);
+
+  /* station: central hub + modules + solar wings — DIFF 3: panel colour */
+  const panelC = has("panel") ? "#12a5a0" : "#2a5fd4";
+  function solarWing(x,y,flip,col){
+    let w = R(flip>0?x:x-118,y,118,54,col,8);
+    for(let i=1;i<4;i++) w += L((flip>0?x:x-118)+i*29.5,y,(flip>0?x:x-118)+i*29.5,y+54,"#dbeafe",2.5,.8);
+    w += L(flip>0?x:x-118,y+27,(flip>0?x:x-118)+118,y+27,"#dbeafe",2.5,.8)
+       + R(flip>0?x:x-118,y,118,54,"none",8).replace('fill="none"','fill="none" stroke="#dbeafe" stroke-width="3"');
+    return w;
+  }
+  g += L(400,268,268,240,"#a8b4c4",9) + L(400,268,532,240,"#a8b4c4",9);
+  g += solarWing(146,214,1,"#2a5fd4") + solarWing(654,214,-1,panelC);
+  /* truss + modules */
+  g += R(352,300,96,34,"#c9d4e6",16)
+     + R(300,282,52,70,"#e8eef8",18) + R(448,282,52,70,"#e8eef8",18)
+     + R(364,238,72,128,"#f4f6fb",26)
+     + C(400,290,27,"#33415c") + C(400,290,21,"#7ec8f7") + C(392,282,6,"#ffffff",.9)
+     + R(326,300,14,14,"#ffe9a3",4) + R(326,324,14,14,"#7ec8f7",4)
+     + R(462,300,14,14,"#7ec8f7",4) + R(462,324,14,14,"#ffe9a3",4)
+     + R(384,332,32,24,"#e63946",6) + TX(400,349,"ISS",13,"#ffffff")
+     + L(400,238,400,196,"#a8b4c4",6) + C(400,190,8,"#ff6b6b") + C(400,190,15,"#ff6b6b",.3)
+     + PA("M352 366 Q400 396 448 366 L436 398 Q400 414 364 398 Z","#c9d4e6");
+  /* glass dome with alien plant */
+  g += PA("M300 282 Q326 238 352 282 Z","#bfe6ff",.55)
+     + PA("M326 282 Q320 258 306 250 M326 282 Q326 254 326 244 M326 282 Q334 258 346 252","none")
+        .replace('fill="none"','fill="none" stroke="#2ecc71" stroke-width="4.5" stroke-linecap="round"')
+     + C(306,248,6,"#2ecc71") + C(326,242,7,"#27ae60") + C(346,250,6,"#2ecc71");
+
+  /* satellite — DIFF 5: dish flips / shrinks */
+  g += `<g>
+    ${R(664,352,54,34,"#e8eef8",8)}${R(672,360,16,18,"#7ec8f7",3)}${R(694,360,16,18,"#ffe9a3",3)}
+    ${R(596,358,64,22,"#2a5fd4",6)}${R(722,358,64,22,"#2a5fd4",6)}
+    ${L(628,358,628,380,"#dbeafe",2.5)}${L(754,358,754,380,"#dbeafe",2.5)}
+    ${L(691,352,691,326,"#a8b4c4",5)}
+  </g>`;
+  if(has("dish")){
+    g += PA("M664 300 Q691 330 718 300 Q691 316 664 300 Z","#c9d4e6") + L(691,312,691,326,"#a8b4c4",4) + C(691,308,4,"#ff6b6b");
+  }else{
+    g += PA("M652 326 Q691 272 730 326 Q691 300 652 326 Z","#e8eef8") + L(691,306,691,326,"#a8b4c4",4) + C(691,300,5,"#ff6b6b");
+  }
+
+  /* astronaut on tether — DIFF 4: suit stripe colour */
+  const stripeC = has("suit") ? "#12a5a0" : "#ff6b6b";
+  g += PA("M448 340 Q520 392 548 356","none").replace('fill="none"','fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="7 6" opacity=".8"');
+  g += `<g transform="rotate(-14 566 392)">
+    ${R(538,352,20,52,"#c9d4e6",9)}
+    ${R(552,356,44,58,"#f4f6fb",16)}
+    ${R(552,382,44,12,stripeC)}
+    ${C(574,338,25,"#f4f6fb")}${EL(574,340,17,15,"#1d2a6e")}${EL(567,333,6,4,"#bfe6ff",.9)}
+    ${PA("M554 366 Q524 348 512 322","none").replace('fill="none"','fill="none" stroke="#f4f6fb" stroke-width="15" stroke-linecap="round"')}
+    ${PA("M594 366 Q622 384 626 410","none").replace('fill="none"','fill="none" stroke="#f4f6fb" stroke-width="15" stroke-linecap="round"')}
+    ${C(510,318,10,"#f4f6fb")}${C(628,414,10,"#f4f6fb")}
+    ${PA("M564 414 Q556 448 540 462","none").replace('fill="none"','fill="none" stroke="#f4f6fb" stroke-width="16" stroke-linecap="round"')}
+    ${PA("M586 414 Q596 446 614 456","none").replace('fill="none"','fill="none" stroke="#f4f6fb" stroke-width="16" stroke-linecap="round"')}
+    ${EL(536,466,13,8,"#e63946")}${EL(618,460,13,8,"#e63946")}
+    ${R(562,362,24,16,"#33415c",4)}${C(568,370,3.4,"#2ecc71")}${C(578,370,3.4,"#ff6b6b")}
+  </g>`;
+  /* floating tools + flag */
+  g += `<g transform="rotate(30 486 452)">${R(478,436,16,34,"#ffc93c",5)}${R(474,430,24,12,"#8d99ae",4)}</g>`
+     + L(250,470,250,414,"#a8b4c4",5) + PA("M250 414 L292 424 L250 438 Z","#4ecdc4") + C(250,470,7,"#8d99ae");
+
+  /* Earth at bottom — DIFF 7: continent colour */
+  const landC = has("earth") ? "#f2a65a" : "#2ecc71";
+  g += C(400,806,300,`url(#earth${u})`)
+     + PA("M196 540 Q262 500 330 528 Q300 566 238 566 Q196 564 196 540 Z",landC,.95)
+     + PA("M452 522 Q530 496 596 530 Q566 570 496 566 Q448 556 452 522 Z",landC,.95)
+     + PA("M340 578 Q400 560 452 580 Q420 600 372 598 Q340 594 340 578 Z",landC,.9)
+     + EL(268,522,52,13,"#ffffff",.75) + EL(520,548,64,14,"#ffffff",.7) + EL(392,540,40,10,"#ffffff",.6)
+     + PA("M104 600 A300 300 0 0 1 696 600","none").replace('fill="none"','fill="none" stroke="#7ec8f7" stroke-width="5" opacity=".55"');
+  /* UFO easter egg */
+  g += EL(96,150,44,15,"#a8b4c4") + PA("M70 144 Q96 116 122 144 Z","#bfe6ff",.85)
+     + C(72,154,5,"#ffd93c") + C(96,158,5,"#ff6b6b") + C(120,154,5,"#2ecc71")
+     + PA("M78 164 L114 164 L132 208 L60 208 Z","#fff7ae",.22);
+  return g;
+}
+
+/* ============================================================
+   Level definitions: difference hit-zones (viewBox coords)
+   ============================================================ */
+const LEVELS = [
+  { name:"🏖️ Seaside Town", sub:"Easy", scene:sceneSeaside, diffs:[
+    {id:"sun",       x:688,y:92, r:62, label:"The sun changed colour"},
+    {id:"lighthouse",x:118,y:300,r:52, label:"Lighthouse stripes turned teal"},
+    {id:"sail",      x:448,y:356,r:58, label:"The big sail turned purple"},
+    {id:"roof",      x:430,y:222,r:54, label:"A house roof turned blue"},
+    {id:"ball",      x:612,y:528,r:44, label:"The beach ball vanished"},
+    {id:"bird",      x:355,y:100,r:42, label:"One bird flew away"},
+    {id:"umbrella",  x:528,y:462,r:56, label:"The umbrella changed pattern"}
+  ]},
+  { name:"🏕️ Forest Camp", sub:"Medium", scene:sceneForest, diffs:[
+    {id:"tent",    x:316,y:408,r:66, label:"The tent changed colour"},
+    {id:"fire",    x:528,y:452,r:58, label:"The campfire shrank and turned blue"},
+    {id:"owl",     x:652,y:262,r:46, label:"The owl vanished"},
+    {id:"mushroom",x:196,y:520,r:48, label:"The mushroom turned blue"},
+    {id:"lantern", x:540,y:356,r:44, label:"The middle lantern went dark"},
+    {id:"backpack",x:420,y:480,r:44, label:"The backpack turned purple"},
+    {id:"sign",    x:140,y:434,r:50, label:"The CAMP sign flipped direction"}
+  ]},
+  { name:"🚀 Space Station", sub:"Hard", scene:sceneSpace, diffs:[
+    {id:"ring",    x:652,y:128,r:66, label:"The planet lost its ring"},
+    {id:"window",  x:196,y:306,r:50, label:"The rocket window turned gold"},
+    {id:"panel",   x:596,y:241,r:62, label:"Solar panels turned teal"},
+    {id:"suit",    x:574,y:388,r:52, label:"The astronaut's stripe changed colour"},
+    {id:"dish",    x:691,y:310,r:50, label:"The satellite dish flipped"},
+    {id:"asteroid",x:322,y:118,r:46, label:"An asteroid vanished"},
+    {id:"earth",   x:400,y:548,r:70, label:"Earth's continents turned orange"}
+  ]}
+];
+
+/* ============================================================
+   Game state & logic
+   ============================================================ */
+const $=id=>document.getElementById(id);
+let levelIdx=0, found=new Set(), errors=0, hintsLeft=3;
+let startAt=null, penaltySec=0, timerId=null, finished=false;
+const completed=new Set();
+
+function fmt(sec){ sec=Math.max(0,Math.floor(sec)); return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"); }
+function elapsed(){ return (startAt? (Date.now()-startAt)/1000 : 0) + penaltySec; }
+
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2200);
+}
+
+/* tiny WebAudio chimes, no assets */
+let audioCtx=null;
+function beep(freq,dur=.12,type="sine",gain=.12){
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(gain,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){/* audio optional */}
+}
+const sndFound=()=>{beep(880,.12); setTimeout(()=>beep(1318,.16),90);};
+const sndMiss =()=>beep(180,.18,"square",.06);
+const sndWin  =()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*130));
+
+function renderLevels(){
+  $("levels").innerHTML = LEVELS.map((lv,i)=>
+    `<button class="lvl-btn ${i===levelIdx?"active":""}" data-lvl="${i}">${lv.name} · ${lv.sub}${completed.has(i)?' <span class="done">✓</span>':""}</button>`
+  ).join("");
+  document.querySelectorAll(".lvl-btn").forEach(b=>b.addEventListener("click",()=>startLevel(+b.dataset.lvl)));
+}
+
+function svgWrap(inner,uid){
+  return `<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Spot the difference picture">
+    ${inner}<g id="markers-${uid}"></g></svg>`;
+}
+
+function updateHud(){
+  const total=LEVELS[levelIdx].diffs.length;
+  $("hud-found").textContent = found.size+" / "+total;
+  $("hud-errors").textContent = errors;
+  $("hud-hints").textContent = hintsLeft;
+  $("stat-errors").classList.toggle("warn", errors>=3);
+  $("progress-bar").style.width = (found.size/total*100)+"%";
+  $("btn-hint").disabled = hintsLeft<=0 || finished;
+}
+
+function startLevel(i){
+  levelIdx=i; found=new Set(); errors=0; hintsLeft=3;
+  penaltySec=0; finished=false; startAt=Date.now();
+  const lv=LEVELS[i];
+  $("svg-left").innerHTML  = svgWrap(lv.scene("L",new Set()),"L");
+  $("svg-right").innerHTML = svgWrap(lv.scene("R",new Set(lv.diffs.map(d=>d.id))),"R");
+  $("modal-bg").classList.remove("show");
+  renderLevels(); updateHud();
+  clearInterval(timerId);
+  timerId=setInterval(()=>{ if(!finished) $("hud-time").textContent=fmt(elapsed()); },250);
+  $("hud-time").textContent="0:00";
+  toast(lv.name+" — find all "+lv.diffs.length+" differences!");
+}
+
+function addMarker(uid,x,y,r){
+  const g=document.getElementById("markers-"+uid);
+  g.innerHTML += `<circle class="found-ring" cx="${x}" cy="${y}" r="${r*0.82}"></circle>
+                  <circle class="found-dot" cx="${x}" cy="${y-r*0.82}" r="9"></circle>`;
+}
+function addMiss(uid,x,y){
+  const g=document.getElementById("markers-"+uid);
+  const id="miss-"+Date.now()+"-"+Math.floor(Math.random()*9999);
+  g.innerHTML += `<g id="${id}"><line class="miss-x" x1="${x-14}" y1="${y-14}" x2="${x+14}" y2="${y+14}"/>
+                  <line class="miss-x" x1="${x+14}" y1="${y-14}" x2="${x-14}" y2="${y+14}"/></g>`;
+  setTimeout(()=>{const el=document.getElementById(id); if(el) el.remove();},850);
+}
+
+function onBoardClick(side,ev){
+  if(finished) return;
+  const svg=ev.currentTarget.querySelector("svg");
+  const rect=svg.getBoundingClientRect();
+  const x=(ev.clientX-rect.left)/rect.width*800;
+  const y=(ev.clientY-rect.top)/rect.height*600;
+  const lv=LEVELS[levelIdx];
+
+  /* nearest unfound difference within its radius */
+  let best=null,bestDist=1e9;
+  lv.diffs.forEach(d=>{
+    if(found.has(d.id)) return;
+    const dist=Math.hypot(x-d.x,y-d.y);
+    if(dist<=d.r && dist<bestDist){best=d;bestDist=dist;}
+  });
+
+  if(best){
+    found.add(best.id);
+    addMarker("L",best.x,best.y,best.r);
+    addMarker("R",best.x,best.y,best.r);
+    sndFound(); updateHud();
+    const left=lv.diffs.length-found.size;
+    toast("✔ "+best.label+(left? " — "+left+" to go!" : ""));
+    if(left===0) setTimeout(finishLevel,650);
+  }else{
+    /* ignore clicks on already-found spots */
+    const already=lv.diffs.some(d=>found.has(d.id)&&Math.hypot(x-d.x,y-d.y)<=d.r);
+    if(already) return;
+    errors++; penaltySec+=5;
+    addMiss(side,x,y); sndMiss();
+    const board=side==="L"?$("board-left"):$("board-right");
+    board.classList.remove("shake"); void board.offsetWidth; board.classList.add("shake");
+    if(navigator.vibrate) navigator.vibrate(60);
+    updateHud();
+    toast("✘ Not there! +5 seconds");
+  }
+}
+
+function finishLevel(){
+  finished=true; clearInterval(timerId);
+  completed.add(levelIdx); renderLevels(); updateHud(); sndWin();
+  const t=elapsed();
+  let grade,stars;
+  if(t<=75 && errors<=2){grade="S";stars="⭐⭐⭐";}
+  else if(t<=120 && errors<=4){grade="A";stars="⭐⭐⭐";}
+  else if(t<=200){grade="B";stars="⭐⭐☆";}
+  else {grade="C";stars="⭐☆☆";}
+  const isLast=levelIdx===LEVELS.length-1;
+  $("modal-stars").textContent=stars;
+  $("modal-title").textContent=isLast? "🏆 You beat all 3 levels!" : "Level complete!";
+  $("modal-grade").textContent=grade;
+  $("modal-rows").innerHTML=
+    `Time <b>${fmt(t)}</b> (incl. ${penaltySec}s penalties)<br>`+
+    `Mistakes <b>${errors}</b> · Hints used <b>${3-hintsLeft}</b><br>`+
+    (isLast? "Sharp eyes, champion! 🎉" : "Next up: <b>"+LEVELS[levelIdx+1].name+"</b>");
+  $("btn-next").textContent=isLast? "↻ Back to level 1" : "Next level →";
+  $("modal-bg").classList.add("show");
+}
+
+$("board-left").addEventListener("click",e=>onBoardClick("L",e));
+$("board-right").addEventListener("click",e=>onBoardClick("R",e));
+$("btn-restart").addEventListener("click",()=>startLevel(levelIdx));
+$("btn-again").addEventListener("click",()=>startLevel(levelIdx));
+$("btn-next").addEventListener("click",()=>startLevel((levelIdx+1)%LEVELS.length));
+$("btn-hint").addEventListener("click",()=>{
+  if(finished||hintsLeft<=0) return;
+  const rest=LEVELS[levelIdx].diffs.filter(d=>!found.has(d.id));
+  if(!rest.length) return;
+  const d=rest[Math.floor(Math.random()*rest.length)];
+  hintsLeft--; updateHud(); beep(1046,.15);
+  const g=document.getElementById("markers-R");
+  const id="hint-"+Date.now();
+  g.innerHTML+=`<circle id="${id}" class="hint-ring" cx="${d.x}" cy="${d.y}" r="40"></circle>`;
+  setTimeout(()=>{const el=document.getElementById(id); if(el) el.remove();},2100);
+  toast("💡 Look at the pulsing ring on the right picture!");
+});
+
+startLevel(0);
+</script>
+</body>
+</html>
